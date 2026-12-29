@@ -20,6 +20,7 @@ KEYBOARD FALLBACK (if testing without controllers):
 - P2: Arrow Keys + Enter (A/RT), Right Shift (B/LB), ' (X), ; (Y), , (LT)
 
 GAMES INCLUDED:
+1. GOLD FRONT      (Versus — 2-4P 90s-style desert strategy! Mine gold, build a base and an army, destroy the enemy HQ, 1v1 or 2v2)
 1. NEON DERELICT   (Versus — 2-4P First-Person Arena Shooter on an abandoned space station! Free-for-all or 2v2, split screens)
 1. CRUMB BANDITS   (Versus — Asymmetric Dual-Monitor Bakery Heist! 1 Pest Control on Monitor 1 vs 1-4 Raccoon Players on Monitor 2!)
 2. THE INK LANTERN (Co-op  — 2–4P Hand-Drawn Ink Horror, Eternal Lamp, Panic Attacks, Hidden-HP Combat & Secret Moral Reveals!)
