@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Couch Arcade</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fullscreen Game Canvas -->
+  <canvas id="gameCanvas" class="hidden"></canvas>
+
+  <!-- Main Hub Overlay (Host P1 View) -->
+  <div id="hubScreen" class="hub-screen">
+    <header class="hub-header">
+      <div class="brand">
+        <div class="brand-logo">CA</div>
+        <div>
+          <h1>COUCH ARCADE</h1>
+          <p class="subtitle">DUAL-MONITOR 2-PLAYER XBOX EDITION</p>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <div id="p1PadBadge" class="pill pill-off"><span class="dot"></span>P1 PAD</div>
+        <div id="p2PadBadge" class="pill pill-off"><span class="dot"></span>P2 PAD</div>
+        <div id="monitorBadge" class="pill pill-warn"><span class="dot"></span>1 MONITOR</div>
+        <button id="openP2Btn" class="btn-action" title="Open Player 2 Screen Window">Open P2 Screen</button>
+        <button id="swapPadsBtn" class="btn-ghost" title="Swap P1 and P2 Controllers">Swap Pads</button>
+        <button id="swapScreensBtn" class="btn-ghost" title="Swap which monitor shows P1 vs P2">Swap Monitors</button>
+        <button id="muteBtn" class="btn-ghost" title="Toggle Audio">🔊</button>
+        <button id="fsBtn" class="btn-ghost" title="Fullscreen (F11)">⛶</button>
+      </div>
+    </header>
+
+    <main class="hub-main">
+      <section id="gameGrid" class="game-grid"></section>
+
+      <aside id="detailPanel" class="detail-panel">
+        <div id="detailBanner" class="detail-banner"></div>
+        <div class="detail-body">
+          <div class="detail-tags">
+            <span id="detailMode" class="tag"></span>
+            <span id="detailStyle" class="tag tag-style"></span>
+          </div>
+          <h2 id="detailTitle"></h2>
+          <p id="detailDesc" class="detail-desc"></p>
+
+          <div class="dual-perk-box">
+            <div class="dual-perk-label">DUAL-MONITOR FEATURE</div>
+            <div id="detailDualPerk" class="dual-perk-text"></div>
+          </div>
+
+          <div class="controls-box">
+            <div class="controls-title">XBOX CONTROLS</div>
+            <ul id="detailControls" class="controls-list"></ul>
+          </div>
+
+          <button id="playSelectedBtn" class="btn-play">
+            <span class="xb xb-a">A</span> LAUNCH GAME
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="hub-footer">
+      <div class="footer-hints">
+        <span><span class="xb xb-stick">LS</span> / D-Pad Browse</span>
+        <span><span class="xb xb-a">A</span> Launch Game</span>
+        <span><span class="xb xb-y">Y</span> Open P2 Screen</span>
+        <span><span class="xb xb-menu">⧉</span> Swap Controllers</span>
+        <span><span class="xb xb-menu">☰</span> Pause In-Game</span>
+      </div>
+      <div class="footer-kb">Keyboard fallback: P1 WASD + Space/E/Q · P2 Arrows + Enter/RShift</div>
+    </footer>
+  </div>
+
+  <!-- Companion P2 Hub Screen (Monitor 2 while in Menu) -->
+  <div id="p2HubScreen" class="p2-hub-screen hidden">
+    <div class="p2-topbar">
+      <div class="p2-screen-tag" id="p2ScreenTitle">MONITOR 2 — PLAYER 2 DISPLAY</div>
+      <div class="p2-top-actions">
+        <div id="p2LinkStatus" class="pill pill-warn"><span class="dot"></span>CONNECTING TO P1...</div>
+        <button id="p2FsBtn" class="btn-action">⛶ Fullscreen (F11)</button>
+      </div>
+    </div>
+
+    <div class="p2-center">
+      <div id="p2HeroCard" class="p2-hero-card">
+        <div class="p2-ready-kicker">NEXT UP ON YOUR SCREEN</div>
+        <h1 id="p2GameTitle">COUCH ARCADE</h1>
+        <div class="detail-tags" style="justify-content:center; margin-bottom:14px;">
+          <span id="p2GameMode" class="tag">2 PLAYER</span>
+          <span id="p2GameStyle" class="tag tag-style">DUAL MONITOR</span>
+        </div>
+        <p id="p2GamePerk" class="p2-perk-copy">Move this window onto your second monitor and click Fullscreen (or press F11). Both Xbox controllers work from either screen!</p>
+        <div class="p2-controls-wrap">
+          <div class="controls-title">YOUR XBOX CONTROLS</div>
+          <ul id="p2ControlsList" class="controls-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="p2-footer">
+      Both controllers can browse &amp; launch games from either monitor · Press <span class="xb xb-a">A</span> to play!
+    </div>
+  </div>
+
+  <!-- In-Game Pause Overlay -->
+  <div id="pauseOverlay" class="pause-overlay hidden">
+    <div class="pause-card">
+      <div class="pause-kicker">PAUSED</div>
+      <h2 id="pauseGameTitle">GAME</h2>
+      <div id="pauseMenuList" class="pause-menu-list"></div>
+      <div class="pause-hint">
+        <span class="xb xb-stick">LS</span> Select · <span class="xb xb-a">A</span> Confirm · <span class="xb xb-b">B</span> Resume
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      const warn = document.createElement('div');
+      warn.style.cssText = 'position:fixed;inset:0;z-index:999;background:#070b14;color:#f8fafc;display:grid;place-items:center;padding:32px;text-align:center;font-family:Segoe UI,sans-serif;';
+      warn.innerHTML = '<div style="max-width:560px;background:#0f172a;border:2px solid #eab308;border-radius:18px;padding:28px;"><h2 style="color:#fde047;margin-bottom:12px;">Launch via Play CouchArcade.bat</h2><p style="color:#cbd5e1;line-height:1.5;">Browsers block game scripts and dual-monitor sync when opening <code>index.html</code> directly.<br><br>Close this tab and double-click <strong>Play CouchArcade.bat</strong> in <code>D:\\AI Projects\\Games\\CouchArcade</code> instead!</p></div>';
+      document.body.appendChild(warn);
+    }
+  </script>
+  <script type="module" src="./core/hub.js"></script>
+</body>
+</html>
