@@ -5,6 +5,7 @@ import { DualMonitorSync } from './sync.js';
 import { audio } from './audio.js';
 import { xboxBadge } from './ui.js';
 
+import { goldFront } from '../games/goldFront.js';
 import { neonDerelict } from '../games/neonDerelict.js';
 import { crumbBandits } from '../games/crumbBandits.js';
 import { inkLantern } from '../games/inkLantern.js';
@@ -18,6 +19,7 @@ import { starfireWing } from '../games/starfireWing.js';
 import { hyperPuck } from '../games/hyperPuck.js';
 
 const GAMES = [
+  goldFront,
   neonDerelict,
   crumbBandits,
   inkLantern,
