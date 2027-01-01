@@ -10,6 +10,11 @@ import {
   getInkGround, sketchRect, drawInkObstacle, drawMagicLamp, drawInkPlayer, drawInkEnemy, drawHallucination,
 } from './inkLantern/art.js';
 
+// Who watches which screen: P1 + P3 on Monitor 1, P2 + P4 on Monitor 2, everybody on a single monitor
+function crewOf(st, viewPlayer) {
+  return viewPlayer === 'single' ? st.players : st.players.filter((p) => p.id % 2 === viewPlayer);
+}
+
 function createPlayer(id, x, y) {
   return {
     id,
@@ -218,6 +223,7 @@ export const inkLantern = {
     { buttons: ['A'], action: 'Carry / Set Down Lamp · Interact · Revive' },
     { buttons: ['B'], action: 'Emergency Lamp Pass (while carrying Lamp)' },
     { buttons: ['X'], action: 'Tap: Swing · Hold (or RT): Vivid Charge Cleave' },
+    { buttons: ['Y'], action: 'Hold on a shared screen: Peek at Your Secret Agenda' },
     { buttons: ['X', 'B', 'Y'], action: 'Moral Crossroads: Secret Vote + Y Override Seal' },
   ],
 
@@ -260,6 +266,7 @@ export const inkLantern = {
       gateWrongTimer: 0,
       clueFoundHere: false,
       shrineDoneHere: false,
+      peeking: [], // ids of players holding Y to read their secret agenda on a shared screen
     };
   },
 
@@ -275,6 +282,7 @@ export const inkLantern = {
     st.time += dt;
     st.shake = Math.max(0, st.shake - dt * 36);
     st.lobbyCd = Math.max(0, st.lobbyCd - dt);
+    st.peeking = st.phase === 'play' ? st.players.filter((p) => pads[p.id]?.y).map((p) => p.id) : [];
 
     // ------------------------------------------------------------------
     // LOBBY: PICK 2, 3, OR 4 PLAYERS
@@ -827,15 +835,17 @@ export const inkLantern = {
     const clingers = st.players.filter((p) => p.panicState === 'cling').length;
     const lampRadius = getEffectiveLampRadius(st, clingers);
 
+    const crew = crewOf(st, viewPlayer);
     let camX, camY, zoom;
-    if (viewPlayer !== 'single' && st.players[viewPlayer]) {
-      const me = st.players[viewPlayer];
+    if (viewPlayer !== 'single' && crew.length === 1) {
+      const me = crew[0];
       camX = me.x;
       camY = me.y;
       zoom = Math.min(w, h) / 620;
     } else {
-      let minX = st.lamp.x, maxX = st.lamp.x, minY = st.lamp.y, maxY = st.lamp.y;
-      for (const p of st.players) {
+      // Shared screen: keep everyone who is watching it in the picture, however far apart they are
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of viewPlayer === 'single' ? [...crew, st.lamp] : crew) {
         minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
         minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
       }
@@ -843,7 +853,7 @@ export const inkLantern = {
       camY = (minY + maxY) / 2;
       const spanX = Math.max(660, (maxX - minX) + 340);
       const spanY = Math.max(480, (maxY - minY) + 280);
-      zoom = Math.max(0.62, Math.min(1.18, Math.min(w / spanX, h / spanY)));
+      zoom = Math.min(viewPlayer === 'single' ? 1.18 : Math.min(w, h) / 620, w / spanX, h / spanY);
     }
 
     const sx = (Math.random() - 0.5) * st.shake;
@@ -931,9 +941,8 @@ export const inkLantern = {
     }
 
     // PRIVATE DUAL-MONITOR HALLUCINATIONS (ONLY rendered on that specific player's monitor!)
-    const myIdx = viewPlayer === 'single' ? 0 : viewPlayer;
     for (const hal of st.hallucinations) {
-      if (hal.owner === myIdx) {
+      if (crew.some((p) => p.id === hal.owner)) {
         drawHallucination(ctx, hal, st.time);
       }
     }
@@ -992,10 +1001,9 @@ export const inkLantern = {
     ctx.restore(); // end world transform
 
     // 3. DIEGETIC HIDDEN-HEALTH WOUND & DREAD VIGNETTE
-    const focusPl = viewPlayer !== 'single' ? st.players[viewPlayer] : st.players[0];
-    const dreadIntensity = focusPl ? Math.max(focusPl.dread, focusPl.panicState !== 'none' ? 0.9 : 0) : 0;
-    const woundIntensity = focusPl ? (focusPl.maxHp - focusPl.hp) / focusPl.maxHp : 0;
-    const hurtFlash = focusPl ? focusPl.hurtFlash : 0;
+    const dreadIntensity = Math.max(0, ...crew.map((p) => Math.max(p.dread, p.panicState !== 'none' ? 0.9 : 0)));
+    const woundIntensity = Math.max(0, ...crew.map((p) => (p.maxHp - p.hp) / p.maxHp));
+    const hurtFlash = Math.max(0, ...crew.map((p) => p.hurtFlash));
 
     if (dreadIntensity > 0.1 || woundIntensity > 0.25 || hurtFlash > 0) {
       const pulse = Math.abs(Math.sin(st.time * (5 + dreadIntensity * 12)));
@@ -1007,7 +1015,7 @@ export const inkLantern = {
       ctx.fillRect(0, 0, w, h);
     }
 
-    drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual);
+    drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual, crew);
 
     if (st.regionBanner > 0) {
       ctx.save();
@@ -1039,7 +1047,7 @@ export const inkLantern = {
     if (st.phase === 'clueModal' && st.activeClue) {
       renderClueModal(ctx, w, h, st.activeClue, boilFrame);
     } else if (st.phase === 'moralVote' && st.activeDilemma) {
-      renderMoralVote(ctx, w, h, st, viewPlayer, isDual, boilFrame);
+      renderMoralVote(ctx, w, h, st, crew, boilFrame);
     } else if (st.phase === 'moralReveal' && st.activeDilemma) {
       renderMoralReveal(ctx, w, h, st, boilFrame);
     } else if (st.phase === 'wipe') {
@@ -1458,7 +1466,7 @@ function drawCourtyardGate(ctx, x, y, dir, sigil, time) {
   ctx.restore();
 }
 
-function drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual) {
+function drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual, crew) {
   ctx.save();
   ctx.fillStyle = 'rgba(10, 10, 12, 0.86)';
   ctx.strokeStyle = '#e7e1d4';
@@ -1483,9 +1491,18 @@ function drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual) {
     ctx.fillText(`• ${c.hintShort}`, 26, 72 + idx * 20);
   });
 
-  // PRIVATE SECRET AGENDA CARD (shown ONLY on Dual Monitors so your partner can't peek!)
-  if (isDual && viewPlayer !== 'single' && st.players[viewPlayer]?.agenda) {
-    const me = st.players[viewPlayer];
+  // PRIVATE SECRET AGENDA CARD: always up on a screen of your own; on a shared screen, hold Y to peek
+  if (crew.length > 1) {
+    const peekers = crew.filter((p) => p.agenda && st.peeking.includes(p.id));
+    if (peekers.length) peekers.forEach((p, i) => drawAgendaPeek(ctx, w, h, p, i, peekers.length));
+    else if (st.phase === 'play') {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '900 14px monospace';
+      ctx.fillText('HOLD [Y]: READ YOUR SECRET AGENDA (OTHERS LOOK AWAY)', w - 18, h - 52);
+    }
+  } else if (crew[0]?.agenda) {
+    const me = crew[0];
     const aw = 266;
     const ah = 82;
     const ax = w - aw - 14;
@@ -1508,8 +1525,30 @@ function drawInkHud(ctx, w, h, st, reg, viewPlayer, isDual) {
   ctx.restore();
 
   if (isDual && viewPlayer !== 'single') {
-    drawScreenBadge(ctx, w, `PLAYER ${viewPlayer + 1}`, '#f59e0b');
+    drawScreenBadge(ctx, w, crew.length > 1 ? crew.map((p) => `P${p.id + 1}`).join(' + ') : `PLAYER ${viewPlayer + 1}`, '#f59e0b');
   }
+}
+
+function drawAgendaPeek(ctx, w, h, pl, i, n) {
+  const gap = 16;
+  const cw = Math.min(380, (w - 40 - gap * (n - 1)) / n);
+  const ch = 150;
+  const x = w / 2 + (i - (n - 1) / 2) * (cw + gap) - cw / 2;
+  const y = h - ch - 52;
+  ctx.fillStyle = 'rgba(10, 10, 12, 0.96)';
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 10); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f59e0b';
+  ctx.font = '900 14px monospace';
+  ctx.fillText(`P${pl.id + 1} SECRET AGENDA · SEAL: ${pl.overrideLeft}`, x + 16, y + 28);
+  ctx.fillStyle = '#f5f0e6';
+  ctx.font = '900 19px Georgia, serif';
+  ctx.fillText(pl.agenda.name, x + 16, y + 58);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 15px "Segoe UI", sans-serif';
+  wrapTextLeft(ctx, pl.agenda.desc, x + 16, y + 84, cw - 32, 20);
 }
 
 function renderClueModal(ctx, w, h, clue, boilFrame) {
@@ -1539,7 +1578,7 @@ function renderClueModal(ctx, w, h, clue, boilFrame) {
   ctx.restore();
 }
 
-function renderMoralVote(ctx, w, h, st, viewPlayer, isDual, boilFrame) {
+function renderMoralVote(ctx, w, h, st, crew, boilFrame) {
   const dil = st.activeDilemma;
   ctx.save();
   ctx.fillStyle = 'rgba(5, 5, 6, 0.9)';
@@ -1567,7 +1606,7 @@ function renderMoralVote(ctx, w, h, st, viewPlayer, isDual, boilFrame) {
   const cw = (mw - 72) / 2;
   const cy = my + 136;
   const ch = 152;
-  const myVote = viewPlayer !== 'single' ? st.moralVotes[viewPlayer] : null;
+  const myVote = crew.length === 1 ? st.moralVotes[crew[0].id] : null; // stays hidden on a shared screen
 
   [
     { x: mx + 24, opt: dil.optA, btn: 'PRESS [X] / [LB]', chosen: myVote === 'A' },

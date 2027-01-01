@@ -62,6 +62,14 @@ export class InputManager {
 
   swapControllers() {
     this.swapped = !this.swapped;
+    // Buttons held during the swap change slots. Count them as already held in both slots,
+    // so the press that triggered the swap is not read again as a fresh press.
+    const [p, q] = this.curr;
+    for (const key of Object.keys(p)) {
+      if (key === 'connected') continue;
+      if (typeof p[key] === 'boolean') p[key] = q[key] = p[key] || q[key];
+      else if (typeof p[key] === 'number') p[key] = q[key] = Math.abs(p[key]) > Math.abs(q[key]) ? p[key] : q[key];
+    }
     return this.swapped;
   }
 
@@ -71,14 +79,15 @@ export class InputManager {
     this.remoteTs = performance.now();
   }
 
+  // This window's gamepads in physical order plus its held keys. Swapping is left to the Host
+  // (see resolvePads), so reads from both monitors always agree on who is who.
   readLocalRaw() {
     const rawPads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
     const pads = Array.from({ length: MAX_PLAYERS }, emptyPad);
 
     for (let i = 0; i < Math.min(MAX_PLAYERS, rawPads.length); i++) {
       const gp = rawPads[i];
-      const slot = (this.swapped && i < 2) ? 1 - i : i;
-      const p = pads[slot];
+      const p = pads[i];
       const b = gp.buttons || [];
       const a = gp.axes || [];
       const [lx, ly] = applyDeadzone(a[0] || 0, a[1] || 0, DEADZONE_L);
@@ -109,19 +118,25 @@ export class InputManager {
       p.source = 'gamepad';
     }
 
-    // Keyboard fallback merged cleanly for P1 & P2
-    this.mergeKeyboard(pads[0], 0);
-    this.mergeKeyboard(pads[1], 1);
-
     return {
       pads,
+      keys: [...this.keys],
       gamepadCount: rawPads.length,
       focused: document.hasFocus(),
     };
   }
 
-  mergeKeyboard(p, playerIdx) {
-    const k = this.keys;
+  // Turn one window's raw reads into player slots: apply the swap, then merge the keyboard fallback
+  resolvePads(raw) {
+    const pads = raw.pads.map((p) => ({ ...p }));
+    if (this.swapped) [pads[0], pads[1]] = [pads[1], pads[0]];
+    const keys = new Set(raw.keys);
+    this.mergeKeyboard(pads[0], 0, keys);
+    this.mergeKeyboard(pads[1], 1, keys);
+    return pads;
+  }
+
+  mergeKeyboard(p, playerIdx, k) {
     if (playerIdx === 0) {
       const kx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
       const ky = (k.has('KeyS') ? 1 : 0) - (k.has('KeyW') ? 1 : 0);
@@ -167,15 +182,15 @@ export class InputManager {
     const local = this.readLocalRaw();
     const remoteFresh = this.remote && (performance.now() - this.remoteTs < 350);
 
-    let chosen = local.pads;
+    const localPads = this.resolvePads(local);
+    let chosen = localPads;
     let count = local.gamepadCount;
 
     if (remoteFresh) {
       count = Math.max(count, this.remote.gamepadCount || 0);
-      chosen = [0, 1, 2, 3, 4].map((idx) => {
-        const lp = local.pads[idx];
-        const rp = this.remote.pads?.[idx];
-        if (!rp) return lp;
+      const remotePads = this.resolvePads(this.remote);
+      chosen = localPads.map((lp, idx) => {
+        const rp = remotePads[idx];
         const la = padActivity(lp);
         const ra = padActivity(rp);
         if (ra > la) return rp;

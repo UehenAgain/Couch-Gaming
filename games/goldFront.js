@@ -148,7 +148,7 @@ export const goldFront = {
       const k = Math.min(1, dt * 3);
       for (const p of state.players) { p.camx += (state.fallX - p.camx) * k; p.camy += (state.fallY - p.camy) * k; }
       if (state.over < 2.6) stepWorld(state, dt * 0.35);
-      if (state.over > 3.4) state.matchOver = true;
+      if (state.over > 2.2) state.matchOver = true;
       if (state.matchOver && pads.some((_, i) => api.justPressed(i, 'a'))) rematch = true;
     }
   },

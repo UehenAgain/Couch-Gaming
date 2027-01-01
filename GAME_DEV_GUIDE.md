@@ -222,7 +222,7 @@ The user explicitly values **high-craft, distinct, lovingly made games**—NOT f
 3. **In-Game Lobby / Setup When Needed:**
    - For multi-stage or 2–5 player games, include a fast, controller-driven **in-game Lobby / Stage Select** (`phase: 'lobby' | 'select'`) so players can pick player count (2–4+ players), stages, or modes right on the couch without touching a mouse.
 4. **Clean Win / Rematch Flow:**
-   - When a match finishes, set `state.matchOver = true` and show `"Press A for Rematch · Press B for Hub"` — `core/hub.js` automatically handles `A` (restart) and `B` (return to Hub).
+   - When a match finishes, set `state.matchOver = true` and show `"Press A for Rematch · Press B for Hub"` — `core/hub.js` automatically handles `A` (restart) and `B` (return to Hub). Set `matchOver` when the results screen appears: the Hub drops every button press for the next 1.5 seconds so nobody skips it by accident.
 
 ---
 

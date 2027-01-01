@@ -370,7 +370,7 @@ export const crumbBandits = {
         if (other && other.state !== 'caged' && other.state !== 'carried') {
           st.activeRaccoonByOwner[rp] = other.id;
           playBanditSfx('switch');
-          st.popups.push({ x: other.x, y: other.y - 32, text: `SWAPPED → ${other.label}`, color: other.color, life: 0.9 });
+          st.popups.push({ x: other.x, y: other.y - 32, crew: true, text: `SWAPPED → ${other.label}`, color: other.color, life: 0.9 });
         }
       }
     }
@@ -439,7 +439,7 @@ export const crumbBandits = {
           if (pressA || pressB) {
             const cl = st.ventClamps[fromV.id];
             if (cl.clamped) {
-              st.popups.push({ x: fromV.x, y: fromV.y - 30, text: 'GRATE CLAMPED SHUT!', color: '#ef4444', life: 1.0 });
+              st.popups.push({ x: fromV.x, y: fromV.y - 30, crew: true, text: 'GRATE CLAMPED SHUT!', color: '#ef4444', life: 1.0 });
             } else {
               rc.state = 'free';
               rc.ventFrom = -1;
@@ -625,7 +625,7 @@ export const crumbBandits = {
               cl.unscrew = 0;
               pc.clampOrder = pc.clampOrder.filter((id) => id !== clampedVent.id);
               playBanditSfx('clampOff');
-              st.popups.push({ x: clampedVent.x, y: clampedVent.y - 32, text: 'VENT UNCLAMPED!', color: '#38bdf8', life: 1.3 });
+              st.popups.push({ x: clampedVent.x, y: clampedVent.y - 32, crew: true, text: 'VENT UNCLAMPED!', color: '#38bdf8', life: 1.3 });
             }
           } else {
             // 3. Munch a delicious Cookie!
@@ -644,10 +644,10 @@ export const crumbBandits = {
                 if (ck.golden) {
                   rc.sugarRush = 5.5;
                   playBanditSfx('sugarRush');
-                  st.popups.push({ x: ck.x, y: ck.y - 32, text: 'SUGAR RUSH!! ✨', color: '#facc15', life: 1.5 });
+                  st.popups.push({ x: ck.x, y: ck.y - 32, crew: true, text: 'SUGAR RUSH!! ✨', color: '#facc15', life: 1.5 });
                 } else {
                   playBanditSfx('cookieDone');
-                  st.popups.push({ x: ck.x, y: ck.y - 30, text: 'COOKIE EATEN!', color: '#4ade80', life: 1.2 });
+                  st.popups.push({ x: ck.x, y: ck.y - 30, crew: true, text: 'COOKIE EATEN!', color: '#4ade80', life: 1.2 });
                 }
                 emitRipple(st, ck.x, ck.y, 230, '#facc15', 'COOKIE GONE!');
               }
@@ -884,6 +884,7 @@ export const crumbBandits = {
     ctx.font = '900 14px monospace';
     ctx.textAlign = 'center';
     for (const pp of st.popups) {
+      if (pp.crew && isCatcherView) continue; // raccoon-only news would give away who is hiding where
       ctx.globalAlpha = Math.min(1, pp.life * 1.6);
       ctx.strokeStyle = '#020617'; ctx.lineWidth = 4;
       ctx.strokeText(pp.text, pp.x, pp.y);

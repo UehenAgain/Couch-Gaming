@@ -9,7 +9,7 @@ const FLOOR_Y = 584;
 const GRAVITY = 1480;
 const MOVE_ACCEL = 1950;
 const MAX_RUN = 305;
-const JUMP_VEL = -635;
+const JUMP_VEL = -685; // rises about 158px; the top ledges are 144px above the middle island
 
 // Classic Mario Bros. / SMB3 Battle 3-tier platform geometry (with wrap-around edges!)
 // Each platform is split into 32px bricks so individual bricks physically bulge upward when head-bonked!
@@ -264,11 +264,12 @@ export const pipeBrawl = {
       }
 
       // Gravity & horizontal movement
+      const vy0 = p.vy;
       p.vy = Math.min(820, p.vy + GRAVITY * dt);
       const prevY = p.y;
       p.x += p.vx * dt;
       wrapX(p);
-      p.y += p.vy * dt;
+      p.y += (vy0 + p.vy) * 0.5 * dt; // averaged, so jumps reach the same height at any refresh rate
       p.grounded = false;
 
       // Floor collision

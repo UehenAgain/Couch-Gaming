@@ -57,9 +57,16 @@ const app = {
   gameState: null,
   p2Snapshot: null,
   p2Popup: null,
+  resultsAt: null, // when the current match's results appeared
   lastTime: performance.now(),
   frameCount: 0,
 };
+
+// A finished match ignores every button for this long, so mashing can't skip the results
+const RESULTS_HOLD_MS = 1500;
+function resultsHeld() {
+  return !!app.gameState?.matchOver && (app.resultsAt === null || performance.now() - app.resultsAt < RESULTS_HOLD_MS);
+}
 
 const PAUSE_OPTIONS = [
   { id: 'resume', label: 'Resume Game' },
@@ -307,6 +314,7 @@ function launchGame(idx) {
   app.activeGame = GAMES[idx];
   app.mode = 'game';
   app.paused = false;
+  app.resultsAt = null;
   pauseOverlay.classList.add('hidden');
   hubScreen.classList.add('hidden');
   canvas.classList.remove('hidden');
@@ -543,7 +551,7 @@ function loop(now) {
   }
 
   // IN-GAME MODE
-  if (input.anyJustPressed('menu')) {
+  if (input.anyJustPressed('menu') && !resultsHeld()) {
     setPaused(!app.paused);
   }
 
@@ -569,7 +577,7 @@ function loop(now) {
       audio,
       rumble: (pIdx, dur, weak, strong) => input.rumble(pIdx, dur, weak, strong),
       dualMonitor: dual,
-      justPressed: (pIdx, btn) => input.justPressed(pIdx, btn),
+      justPressed: (pIdx, btn) => !resultsHeld() && input.justPressed(pIdx, btn),
       returnToHub,
       restart: () => launchGame(app.selectedIdx),
     };
@@ -577,8 +585,11 @@ function loop(now) {
     app.activeGame.update(app.gameState, input.getAll(), dt, api);
 
     // Allow quick Rematch / Hub when a match ends
-    if (app.gameState.matchOver) {
-      if (input.anyJustPressed('a')) {
+    if (app.gameState?.matchOver) {
+      app.resultsAt ??= performance.now();
+      if (resultsHeld()) {
+        // Presses during the hold are dropped; a held button has to be let go and pressed again
+      } else if (input.anyJustPressed('a')) {
         launchGame(app.selectedIdx);
         return;
       } else if (input.anyJustPressed('b')) {

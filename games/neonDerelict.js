@@ -230,11 +230,11 @@ export const neonDerelict = {
       stepWorld(state, pads, dt, api, false);
       checkWin(state);
     } else {
-      // slow-motion finish, then results. A and B are ignored for a moment so nobody skips it mid-jump.
+      // slow-motion finish, then results. The Hub ignores buttons for the first 1.5 s of those.
       state.over += dt;
       music.level = 0;
       if (state.over < 1.4) stepWorld(state, pads, dt * 0.25, api, true);
-      if (state.over > 2.8) state.matchOver = true;
+      if (state.over > 0.9) state.matchOver = true;
       if (state.matchOver && [0, 1, 2, 3, 4].some((i) => api.justPressed(i, 'a'))) rematch = remembered;
     }
   },
